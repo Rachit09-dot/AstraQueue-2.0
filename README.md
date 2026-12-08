@@ -1,6 +1,6 @@
-# AstraQueue 2.0
+# AstraQueue 3.0
 
-AstraQueue 2.0 is a C++20 concurrent task execution framework with centralized and mutex-protected work-stealing schedulers, priority aging, deadlines, cancellation, futures, exception propagation, metrics, and graceful lifecycle management.
+AstraQueue 3.0 is a production-hardened C++20 concurrent task execution framework with centralized and mutex-protected work-stealing schedulers, priority aging, deadlines, cancellation, futures, exception propagation, metrics, and graceful lifecycle management.
 
 ## Requirements
 
@@ -74,6 +74,25 @@ ctest --test-dir build --output-on-failure -C Release
 - Configurable priority aging and practical task deadlines
 - Waiting-time and lifecycle metadata
 - Stress, work-stealing, aging, cancellation, and shutdown regression coverage
+- Target-specific ASan/UBSan/TSan CMake configurations with incompatible combinations rejected
+- Scheduler-level immediate shutdown preserves cancellation semantics for queued futures
+
+## Sanitizers
+
+Sanitizer options are target-specific and support the following configurations:
+
+- MSVC: AddressSanitizer (`ASTRAQUEUE_ENABLE_ASAN=ON`)
+- GCC/Clang: AddressSanitizer and UndefinedBehaviorSanitizer
+- GCC/Clang on Linux: ThreadSanitizer
+- TSan cannot be combined with ASan/UBSan
+- UBSan is not supported by MSVC; TSan is not supported by MSVC or Windows MinGW
+
+```powershell
+cmake -S . -B build-asan -G "Visual Studio 17 2022" -A x64 -DASTRAQUEUE_ENABLE_ASAN=ON
+cmake --build build-asan --config Debug
+$env:PATH="C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\bin\Hostx64\x64;$env:PATH"
+ctest --test-dir build-asan --output-on-failure -C Debug
+```
 
 ## Known limitations
 
@@ -89,7 +108,7 @@ cmake --build build --config Release
 .\build\Release\astraqueue_benchmark.exe
 ```
 
-Actual benchmark exports are in [benchmark_results.csv](benchmarks/results/benchmark_results.csv) and [benchmark_report.md](benchmarks/results/benchmark_report.md). On the measured 16-thread Windows machine, centralized large workload reached 2.03x at four workers; work stealing reached 1.87x at four workers. Medium work-stealing reached 0.006395 s at two workers versus 0.006759 s centralized. Lightweight and submission-volume workloads became slower as worker count increased because scheduling and synchronization overhead dominated the work.
+Actual benchmark exports are in [benchmark_results.csv](benchmarks/results/benchmark_results.csv) and [benchmark_report.md](benchmarks/results/benchmark_report.md). The latest 16-thread Windows run measured work-stealing large workload at 0.013467 s median with four workers versus 0.014299 s centralized. Medium work-stealing reached 0.008860 s at two workers versus 0.009802 s centralized. Lightweight and submission-volume workloads remained dominated by scheduling and synchronization overhead as worker counts increased.
 
 ## Demo
 

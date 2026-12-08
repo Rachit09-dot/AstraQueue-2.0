@@ -103,7 +103,7 @@ Row summarize(const std::string& workload, const std::string& architecture,
 }
 
 int main() {
-    std::cout << "AstraQueue 2.0 Reliable Benchmark\n";
+    std::cout << "AstraQueue 3.0 Reliable Benchmark\n";
     const std::size_t hardware = std::max<std::size_t>(1, std::thread::hardware_concurrency());
     std::vector<std::size_t> workers = {1, 2, 4, 8, hardware};
     std::sort(workers.begin(), workers.end());
@@ -157,7 +157,7 @@ int main() {
     }
 
     std::ofstream report("benchmarks/results/benchmark_report.md", std::ios::trunc);
-    report << "# AstraQueue 2.0 Benchmark Report\n\n";
+    report << "# AstraQueue 3.0 Benchmark Report\n\n";
     report << "Hardware concurrency: " << hardware << "\n\n";
     report << "Method: warm-up 2 iterations, 5 measured repetitions, median/mean/min/max, direct single-thread reference.\n\n";
     report << "| Workload | Architecture | Workers | Median (s) | Mean (s) | Min (s) | Max (s) | Tasks/s | Speedup | Efficiency |\n";

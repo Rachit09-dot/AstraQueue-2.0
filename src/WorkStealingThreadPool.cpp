@@ -51,16 +51,32 @@ bool WorkStealingThreadPool::popLocal(std::size_t worker, std::function<void()>&
 }
 
 bool WorkStealingThreadPool::steal(std::size_t worker, std::function<void()>& function) {
+    const Timestamp now = Clock::now();
     for (std::size_t offset = 1; offset < queues_.size(); ++offset) {
         const std::size_t victim = (worker + offset) % queues_.size();
         LocalQueue& queue = *queues_[victim];
         std::lock_guard<std::mutex> lock(queue.mutex);
-        for (auto& deq : queue.tasks) {
-            if (!deq.empty()) {
-                function = std::move(deq.front().function);
-                deq.pop_front();
-                pendingTasks_.fetch_sub(1, std::memory_order_relaxed);
-                return true;
+
+        for (std::size_t effective = 0; effective < 3; ++effective) {
+            for (std::size_t original = 0; original < 3; ++original) {
+                auto& deq = queue.tasks[original];
+                if (deq.empty()) continue;
+                auto& item = deq.front();
+
+                std::size_t promoted = original;
+                const auto waited = now - item.submittedAt;
+                if (item.priority == TaskPriority::MEDIUM && waited >= agingThreshold_) promoted = 0;
+                if (item.priority == TaskPriority::LOW) {
+                    if (waited >= agingThreshold_ * 2) promoted = 0;
+                    else if (waited >= agingThreshold_) promoted = 1;
+                }
+
+                if (promoted == effective) {
+                    function = std::move(item.function);
+                    deq.pop_front();
+                    pendingTasks_.fetch_sub(1, std::memory_order_relaxed);
+                    return true;
+                }
             }
         }
     }

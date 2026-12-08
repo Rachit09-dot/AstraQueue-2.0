@@ -29,6 +29,7 @@ void Metrics::taskFailed(std::chrono::nanoseconds duration) noexcept {
 }
 
 void Metrics::taskCancelled() noexcept { cancelled_.fetch_add(1, std::memory_order_relaxed); }
+void Metrics::deadlineMissed() noexcept { deadlineMisses_.fetch_add(1, std::memory_order_relaxed); }
 void Metrics::setActiveWorkers(std::uint64_t count) noexcept { activeWorkers_.store(count, std::memory_order_relaxed); }
 
 MetricsSnapshot Metrics::snapshot() const noexcept {
@@ -47,24 +48,27 @@ MetricsSnapshot Metrics::snapshot() const noexcept {
         ? static_cast<double>(completed_.load(std::memory_order_relaxed)) / elapsedSeconds
         : 0.0;
 
+    const std::uint64_t accounted = finished + cancelled + running;
     return MetricsSnapshot{
         submitted,
         completed_.load(std::memory_order_relaxed),
         failed_.load(std::memory_order_relaxed),
         cancelled,
-        submitted > finished + cancelled ? submitted - finished - cancelled : 0,
+        submitted > accounted ? submitted - accounted : 0,
         activeWorkers_.load(std::memory_order_relaxed),
         std::chrono::nanoseconds(totalNs),
         std::chrono::nanoseconds(averageNs),
         std::chrono::nanoseconds(maximumExecutionNanoseconds_.load(std::memory_order_relaxed)),
-        throughput
+        throughput,
+        running,
+        deadlineMisses_.load(std::memory_order_relaxed)
     };
 }
 
 void Metrics::reset() noexcept {
     startedAt_ = std::chrono::steady_clock::now();
     submitted_.store(0); completed_.store(0); failed_.store(0); cancelled_.store(0);
-    running_.store(0); activeWorkers_.store(0); totalExecutionNanoseconds_.store(0);
+    running_.store(0); deadlineMisses_.store(0); activeWorkers_.store(0); totalExecutionNanoseconds_.store(0);
     maximumExecutionNanoseconds_.store(0);
 }
 

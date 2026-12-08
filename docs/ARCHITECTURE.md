@@ -8,7 +8,7 @@
 
 Workers block on a condition variable. On wake-up they pop the highest-priority nonempty queue and execute it. Exceptions from a callable are stored by `std::packaged_task` rather than escaping into the worker thread. Workers join during shutdown.
 
-## AstraQueue 2.0 scheduling architectures
+## AstraQueue 3.0 scheduling architectures
 
 Centralized scheduling shares one mutex-protected priority queue. Work stealing creates one local queue per worker and lets idle workers scan victim queues. Submission round-robin distributes work while stealing spreads bursts that overload one worker.
 

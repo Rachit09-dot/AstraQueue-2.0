@@ -95,6 +95,7 @@ private:
             metrics_.taskStarted();
             try {
                 if (deadline.time_since_epoch().count() != 0 && Clock::now() > deadline) {
+                    metrics_.deadlineMissed();
                     throw TaskDeadlineExceededException(id);
                 }
                 if constexpr (std::is_void_v<Result>) {

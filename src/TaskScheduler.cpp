@@ -90,7 +90,12 @@ void TaskScheduler::shutdown(bool immediate) {
             }
         }
     }
-    std::visit([immediate](auto& pool) { pool->shutdown(immediate); }, pool_);
+    std::visit([immediate](auto& pool) {
+        // Scheduler-level immediate shutdown marks PENDING metadata and cancellation
+        // flags first. Drain wrappers through the pool instead of destroying them so
+        // futures receive TaskCancelledException rather than broken-promise errors.
+        pool->shutdown(false);
+    }, pool_);
 }
 
 void TaskScheduler::wait() {

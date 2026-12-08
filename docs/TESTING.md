@@ -36,14 +36,17 @@ for ($i = 1; $i -le 20; $i++) { .\build\Release\astraqueue_tests.exe }
 
 ## Actual validation performed
 
-- Debug suite: passed.
-- Release suite: passed.
-- Debug repeated: 100/100 passed.
-- Release repeated: 100/100 passed.
-- CTest Debug: 1/1 passed.
-- CTest Release: 1/1 passed.
-- MSVC AddressSanitizer Debug suite: passed with exit code 0.
-- UBSan and TSan configurations are prepared but were not executed in this Windows environment.
+- Baseline Debug suite: passed.
+- Baseline Release suite: passed.
+- Baseline repeated Release suite: 20/20 passed.
+- AstraQueue 3.0 CTest Debug: 1/1 passed.
+- AstraQueue 3.0 CTest Release: 1/1 passed.
+- AstraQueue 3.0 repeated Release suite: 20/20 passed.
+- MSVC AddressSanitizer Debug build: passed.
+- MSVC AddressSanitizer Debug test executable: passed with the MSVC ASan runtime DLL on `PATH`.
+- CTest under MSVC AddressSanitizer: 1/1 passed with the runtime DLL on `PATH`.
+- UBSan: not supported by MSVC and was not executed on this Windows environment.
+- TSan: not supported by MSVC/Windows and was not executed on this Windows environment.
 
 ## Sanitizers
 

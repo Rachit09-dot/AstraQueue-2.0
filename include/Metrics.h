@@ -18,6 +18,8 @@ struct MetricsSnapshot {
     std::chrono::nanoseconds averageExecutionTime{0};
     std::chrono::nanoseconds maximumExecutionTime{0};
     double throughputPerSecond{0.0};
+    std::uint64_t running{0};
+    std::uint64_t deadlineMisses{0};
 };
 
 class Metrics {
@@ -27,6 +29,7 @@ public:
     void taskCompleted(std::chrono::nanoseconds duration) noexcept;
     void taskFailed(std::chrono::nanoseconds duration) noexcept;
     void taskCancelled() noexcept;
+    void deadlineMissed() noexcept;
     void setActiveWorkers(std::uint64_t count) noexcept;
     MetricsSnapshot snapshot() const noexcept;
     void reset() noexcept;
@@ -38,6 +41,7 @@ private:
     std::atomic<std::uint64_t> failed_{0};
     std::atomic<std::uint64_t> cancelled_{0};
     std::atomic<std::uint64_t> running_{0};
+    std::atomic<std::uint64_t> deadlineMisses_{0};
     std::atomic<std::uint64_t> activeWorkers_{0};
     std::atomic<std::int64_t> totalExecutionNanoseconds_{0};
     std::atomic<std::int64_t> maximumExecutionNanoseconds_{0};

@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
     std::cout << "AstraQueue - High-Performance Multithreaded Task Scheduler\n";
     std::cout << "Hardware threads: " << std::thread::hardware_concurrency() << '\n';
 
-    std::cout << "AstraQueue 2.0 | Architecture: "
+    std::cout << "AstraQueue 3.0 | Architecture: "
               << (architecture == astraqueue::SchedulerArchitecture::WORK_STEALING ? "Work Stealing" : "Centralized") << '\n';
     std::cout << "Configured workers: " << workerCount << '\n';
     astraqueue::TaskScheduler scheduler(workerCount, architecture);

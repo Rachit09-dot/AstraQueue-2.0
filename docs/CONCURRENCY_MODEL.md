@@ -22,8 +22,8 @@ Only PENDING tasks may cancel. `cancelTask` changes PENDING to CANCELLED atomica
 
 ## Shutdown
 
-Graceful shutdown prevents submissions, wakes workers, and drains accepted work. Immediate shutdown prevents submissions, marks scheduler PENDING entries CANCELLED, clears queued work, and joins workers. Repeated/concurrent shutdown calls are serialized by shutdown mutexes.
+Graceful shutdown prevents submissions, wakes workers, and drains accepted work. Scheduler-level immediate shutdown prevents submissions, marks PENDING entries CANCELLED, and drains cancellation-aware wrappers so queued futures receive `TaskCancelledException` rather than broken-promise failures. Direct pool immediate shutdown clears queued work. Repeated/concurrent shutdown calls are serialized by shutdown mutexes.
 
 ## Memory and exception safety
 
-Futures preserve result/exception delivery. Worker wrappers catch only at their outer lifecycle boundary. RAII joins threads and no detached threads are used.
+Futures preserve result/exception delivery. Metrics additionally distinguish running work from queued work and count deadline misses. Worker wrappers catch only at their outer lifecycle boundary. RAII joins threads and no detached threads are used.

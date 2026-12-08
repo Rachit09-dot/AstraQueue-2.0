@@ -1,18 +1,18 @@
 # Performance
 
-## Actual AstraQueue 2.0 results
+## Actual AstraQueue 3.0 results
 
-The benchmark ran on a Windows machine with 16 hardware threads. It used 2 warm-up iterations and 5 repetitions, exported medians/means/minima/maxima, and covered centralized and work-stealing schedulers. Measured CSV/report files are [benchmark_results.csv](../benchmarks/results/benchmark_results.csv) and [benchmark_report.md](../benchmarks/results/benchmark_report.md).
+The latest benchmark ran on this Windows machine with 16 hardware threads. It used 2 warm-up iterations and 5 repetitions, exported medians/means/minima/maxima, and covered centralized and work-stealing schedulers. Measured CSV/report files are [benchmark_results.csv](../benchmarks/results/benchmark_results.csv) and [benchmark_report.md](../benchmarks/results/benchmark_report.md).
 
-Representative results:
+Representative 3.0 results:
 
-- Large workload: centralized 4 workers, median 0.009528 s and approximately 2.03x direct single-thread reference.
-- Large workload: work stealing 4 workers, median 0.010356 s and approximately 1.87x direct single-thread reference.
-- Medium workload: work stealing 2 workers improved on centralized 2 workers, 0.006395 s versus 0.006759 s median.
-- Lightweight workload: centralized 16-worker median 0.047888 s; work-stealing 16-worker median 0.041931 s. Both are dominated by scheduling overhead relative to tiny tasks.
-- Submission-volume workload: work stealing remained competitive but scheduler overhead grew with worker and submission volume.
+- Large workload: centralized 4 workers, median 0.014299 s.
+- Large workload: work stealing 4 workers, median 0.013467 s.
+- Medium workload: work stealing 2 workers, median 0.008860 s versus 0.009802 s centralized.
+- Mixed workload: work stealing 2 workers, median 0.009942 s versus 0.010345 s centralized.
+- Lightweight and submission-volume workloads became slower as worker counts increased because scheduling and synchronization overhead dominated the work.
 
-These are historical single-machine measurements, not scalability claims.
+These are single-machine measurements, not scalability guarantees.
 
 
 ## Methodology
