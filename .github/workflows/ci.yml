@@ -32,10 +32,42 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Configure CMake - ${{ matrix.configuration }}
+      - name: Print runner and Visual Studio diagnostics
         shell: pwsh
         run: |
-          cmake -S . -B "build-${{ matrix.configuration }}" -G "Visual Studio 17 2022" -A x64
+          Write-Host "ImageOS=$env:ImageOS"
+          Write-Host "ImageVersion=$env:ImageVersion"
+          cmake --version
+
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (Test-Path $vswhere) {
+            & $vswhere -all -products *
+            $installPath = & $vswhere -latest -products * -property installationPath
+            Write-Host "VisualStudioInstall=$installPath"
+
+            $msvcRoot = Join-Path $installPath "VC\Tools\MSVC"
+            $compiler = Get-ChildItem $msvcRoot -Directory -ErrorAction SilentlyContinue |
+              Sort-Object Name -Descending |
+              Select-Object -First 1 |
+              ForEach-Object { Join-Path $_.FullName "bin\Hostx64\x64\cl.exe" }
+
+            Write-Host "ClCompiler=$compiler"
+            if (-not (Test-Path $compiler)) {
+              throw "MSVC x64 cl.exe was not found under $msvcRoot"
+            }
+          } else {
+            throw "vswhere.exe was not found at $vswhere"
+          }
+
+      - name: Initialize MSVC x64 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure CMake with Ninja - ${{ matrix.configuration }}
+        shell: pwsh
+        run: |
+          cmake -S . -B "build-${{ matrix.configuration }}" -G Ninja "-DCMAKE_BUILD_TYPE=${{ matrix.configuration }}" "-DCMAKE_CXX_COMPILER=cl"
 
       - name: Build AstraQueue - ${{ matrix.configuration }}
         shell: pwsh
