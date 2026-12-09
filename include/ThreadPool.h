@@ -32,19 +32,39 @@ public:
     auto submit(TaskPriority priority, Function&& function)
         -> std::future<std::invoke_result_t<std::decay_t<Function>>> {
         using Result = std::invoke_result_t<std::decay_t<Function>>;
+        if (!isValidPriority(priority)) throw std::invalid_argument("Invalid task priority");
+        if (agingThreshold_ < std::chrono::nanoseconds::zero()) {
+            throw std::invalid_argument("Aging threshold cannot be negative");
+        }
         if (accepting_.load(std::memory_order_acquire) == false) {
             throw std::runtime_error("Cannot submit tasks after shutdown");
         }
 
-        auto task = std::make_shared<std::packaged_task<Result()>>(std::forward<Function>(function));
+        auto cancelled = std::make_shared<std::atomic<bool>>(false);
+        auto task = std::make_shared<std::packaged_task<Result()>>(
+            [cancelled, function = std::forward<Function>(function)]() mutable -> Result {
+                if (cancelled->load(std::memory_order_acquire)) throw TaskCancelledException(0);
+                if constexpr (std::is_void_v<Result>) {
+                    function();
+                } else {
+                    return function();
+                }
+            });
         std::future<Result> future = task->get_future();
         {
             std::lock_guard<std::mutex> lock(queueMutex_);
             if (!accepting_.load(std::memory_order_acquire)) {
                 throw std::runtime_error("Cannot submit tasks after shutdown");
             }
-            queue_.push(priority, WorkItem{priority, Clock::now(),
-                                           [task = std::move(task)]() mutable { (*task)(); }});
+            queue_.push(priority, WorkItem{
+                priority,
+                Clock::now(),
+                [task]() mutable { (*task)(); },
+                cancelled,
+                [task, cancelled]() mutable {
+                    cancelled->store(true, std::memory_order_release);
+                    try { (*task)(); } catch (...) {}
+                }});
             ++submittedTasks_;
         }
         cv_.notify_one();
@@ -62,6 +82,8 @@ private:
         TaskPriority priority;
         Timestamp submittedAt;
         std::function<void()> function;
+        std::shared_ptr<std::atomic<bool>> cancelled;
+        std::function<void()> cancel;
     };
 
     void workerLoop();

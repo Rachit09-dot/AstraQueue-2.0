@@ -3,12 +3,16 @@
 #include <algorithm>
 #include <array>
 #include <deque>
+#include <stdexcept>
 
 namespace astraqueue {
 
 WorkStealingThreadPool::WorkStealingThreadPool(std::size_t workerCount,
                                                std::chrono::nanoseconds agingThreshold)
     : agingThreshold_(agingThreshold) {
+    if (agingThreshold_ < std::chrono::nanoseconds::zero()) {
+        throw std::invalid_argument("Aging threshold cannot be negative");
+    }
     if (workerCount == 0) workerCount = std::max<std::size_t>(1, std::thread::hardware_concurrency());
     queues_.reserve(workerCount);
     workers_.reserve(workerCount);
@@ -36,7 +40,10 @@ bool WorkStealingThreadPool::popLocal(std::size_t worker, std::function<void()>&
             const auto waited = now - item.submittedAt;
             if (item.priority == TaskPriority::MEDIUM && waited >= agingThreshold_) promoted = 0;
             if (item.priority == TaskPriority::LOW) {
-                if (waited >= agingThreshold_ * 2) promoted = 0;
+                const std::int64_t thresholdCount = agingThreshold_.count();
+                const std::int64_t twiceCount = thresholdCount > (std::chrono::nanoseconds::max().count() / 2)
+                    ? std::chrono::nanoseconds::max().count() : thresholdCount * 2;
+                if (waited >= std::chrono::nanoseconds(twiceCount)) promoted = 0;
                 else if (waited >= agingThreshold_) promoted = 1;
             }
             if (promoted == effective) {
@@ -67,7 +74,10 @@ bool WorkStealingThreadPool::steal(std::size_t worker, std::function<void()>& fu
                 const auto waited = now - item.submittedAt;
                 if (item.priority == TaskPriority::MEDIUM && waited >= agingThreshold_) promoted = 0;
                 if (item.priority == TaskPriority::LOW) {
-                    if (waited >= agingThreshold_ * 2) promoted = 0;
+                    const std::int64_t thresholdCount = agingThreshold_.count();
+                    const std::int64_t twiceCount = thresholdCount > (std::chrono::nanoseconds::max().count() / 2)
+                        ? std::chrono::nanoseconds::max().count() : thresholdCount * 2;
+                    if (waited >= std::chrono::nanoseconds(twiceCount)) promoted = 0;
                     else if (waited >= agingThreshold_) promoted = 1;
                 }
 
@@ -110,7 +120,13 @@ void WorkStealingThreadPool::shutdown(bool immediate) {
         if (immediate) {
             for (auto& queue : queues_) {
                 std::lock_guard<std::mutex> queueLock(queue->mutex);
-                for (auto& deq : queue->tasks) deq.clear();
+                for (auto& deq : queue->tasks) {
+                    for (auto& item : deq) {
+                        item.cancelled->store(true, std::memory_order_release);
+                        item.cancel();
+                    }
+                    deq.clear();
+                }
             }
             pendingTasks_.store(0, std::memory_order_release);
         }
@@ -120,9 +136,12 @@ void WorkStealingThreadPool::shutdown(bool immediate) {
 }
 
 void WorkStealingThreadPool::wait() {
+    if (!stopping_.load(std::memory_order_acquire)) shutdown(false);
+
     std::lock_guard<std::mutex> lock(shutdownMutex_);
+    const std::thread::id self = std::this_thread::get_id();
     for (std::thread& worker : workers_) {
-        if (worker.joinable()) worker.join();
+        if (worker.joinable() && worker.get_id() != self) worker.join();
     }
 }
 

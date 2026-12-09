@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(AstraQueue VERSION 3.0.0 LANGUAGES CXX)
+project(AstraQueue VERSION 2.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -85,6 +85,7 @@ add_executable(astraqueue_tests
     tests/test_workstealing.cpp
     tests/test_aging_deadlines.cpp
     tests/test_stress_lifecycle.cpp
+    tests/test_edge_cases.cpp
 )
 target_link_libraries(astraqueue_tests PRIVATE astraqueue astraqueue_project_options)
 

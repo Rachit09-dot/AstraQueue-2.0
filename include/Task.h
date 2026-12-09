@@ -42,6 +42,10 @@ inline const char* toString(TaskPriority priority) noexcept {
     return "UNKNOWN";
 }
 
+inline bool isValidPriority(TaskPriority priority) noexcept {
+    return priority == TaskPriority::HIGH || priority == TaskPriority::MEDIUM || priority == TaskPriority::LOW;
+}
+
 inline const char* toString(TaskStatus status) noexcept {
     switch (status) {
         case TaskStatus::PENDING: return "PENDING";

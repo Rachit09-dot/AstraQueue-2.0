@@ -9,6 +9,8 @@
 #include <optional>
 #include <utility>
 #include <chrono>
+#include <stdexcept>
+#include <functional>
 
 namespace astraqueue {
 
@@ -35,6 +37,7 @@ public:
     }
 
     std::optional<T> popAged(std::chrono::nanoseconds agingThreshold) {
+        if (agingThreshold < std::chrono::nanoseconds::zero()) throw std::invalid_argument("Aging threshold cannot be negative");
         std::lock_guard<std::mutex> lock(mutex_);
         const Timestamp now = Clock::now();
         for (std::size_t effective = 0; effective < 3; ++effective) {
@@ -47,7 +50,13 @@ public:
                     const auto waited = now - item.submittedAt;
                     if (item.priority == TaskPriority::MEDIUM && waited >= agingThreshold) promoted = 0;
                     if (item.priority == TaskPriority::LOW) {
-                        if (waited >= agingThreshold * 2) promoted = 0;
+                        const auto twiceThreshold = agingThreshold > std::chrono::nanoseconds::zero()
+                            ? std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                  std::chrono::nanoseconds{agingThreshold.count() > (std::chrono::nanoseconds::max().count() / 2)
+                                      ? std::chrono::nanoseconds::max().count()
+                                      : agingThreshold.count() * 2})
+                            : agingThreshold;
+                        if (waited >= twiceThreshold) promoted = 0;
                         else if (waited >= agingThreshold) promoted = 1;
                     }
                 }
@@ -73,9 +82,19 @@ public:
     }
 
     void clear() {
+        clearWith([](T&) {});
+    }
+
+    template<typename Callback>
+    void clearWith(Callback&& callback) {
         std::lock_guard<std::mutex> lock(mutex_);
-        for (auto& queue : queues_) queue.clear();
-        size_ = 0;
+        for (auto& queue : queues_) {
+            while (!queue.empty()) {
+                callback(queue.front());
+                queue.pop_front();
+                --size_;
+            }
+        }
     }
 
 private:

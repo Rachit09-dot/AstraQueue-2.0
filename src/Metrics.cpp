@@ -33,6 +33,7 @@ void Metrics::deadlineMissed() noexcept { deadlineMisses_.fetch_add(1, std::memo
 void Metrics::setActiveWorkers(std::uint64_t count) noexcept { activeWorkers_.store(count, std::memory_order_relaxed); }
 
 MetricsSnapshot Metrics::snapshot() const noexcept {
+    std::lock_guard<std::mutex> lock(lifecycleMutex_);
     const std::uint64_t finished = completed_.load(std::memory_order_relaxed) + failed_.load(std::memory_order_relaxed);
     const std::uint64_t submitted = submitted_.load(std::memory_order_relaxed);
     const std::uint64_t cancelled = cancelled_.load(std::memory_order_relaxed);
@@ -66,6 +67,7 @@ MetricsSnapshot Metrics::snapshot() const noexcept {
 }
 
 void Metrics::reset() noexcept {
+    std::lock_guard<std::mutex> lock(lifecycleMutex_);
     startedAt_ = std::chrono::steady_clock::now();
     submitted_.store(0); completed_.store(0); failed_.store(0); cancelled_.store(0);
     running_.store(0); deadlineMisses_.store(0); activeWorkers_.store(0); totalExecutionNanoseconds_.store(0);

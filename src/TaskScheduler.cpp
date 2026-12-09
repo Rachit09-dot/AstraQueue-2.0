@@ -41,6 +41,7 @@ bool TaskScheduler::cancelTask(TaskId id) {
         std::lock_guard<std::mutex> lockCancel(cancellationsMutex_);
         if (auto cancelIt = cancellations_.find(id); cancelIt != cancellations_.end()) {
             cancelIt->second->store(true, std::memory_order_release);
+            cancellations_.erase(cancelIt);
         }
     }
     return true;
@@ -70,6 +71,10 @@ void TaskScheduler::finishTask(TaskId id, TaskStatus status, std::chrono::nanose
             it->second.completedAt = Clock::now();
         }
     }
+    {
+        std::lock_guard<std::mutex> lock(cancellationsMutex_);
+        cancellations_.erase(id);
+    }
     if (status == TaskStatus::COMPLETED) metrics_.taskCompleted(duration);
     else metrics_.taskFailed(duration);
 }
@@ -86,6 +91,7 @@ void TaskScheduler::shutdown(bool immediate) {
                 std::lock_guard<std::mutex> cancelLock(cancellationsMutex_);
                 if (auto it = cancellations_.find(id); it != cancellations_.end()) {
                     it->second->store(true, std::memory_order_release);
+                    cancellations_.erase(it);
                 }
             }
         }
@@ -94,7 +100,7 @@ void TaskScheduler::shutdown(bool immediate) {
         // Scheduler-level immediate shutdown marks PENDING metadata and cancellation
         // flags first. Drain wrappers through the pool instead of destroying them so
         // futures receive TaskCancelledException rather than broken-promise errors.
-        pool->shutdown(false);
+        pool->shutdown(immediate);
     }, pool_);
 }
 

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <chrono>
 #include <cstdint>
+#include <mutex>
 
 namespace astraqueue {
 
@@ -35,6 +36,7 @@ public:
     void reset() noexcept;
 
 private:
+    mutable std::mutex lifecycleMutex_;
     std::chrono::steady_clock::time_point startedAt_{std::chrono::steady_clock::now()};
     std::atomic<std::uint64_t> submitted_{0};
     std::atomic<std::uint64_t> completed_{0};

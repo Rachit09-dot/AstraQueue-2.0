@@ -4,6 +4,9 @@ namespace astraqueue {
 
 ThreadPool::ThreadPool(std::size_t workerCount, std::chrono::nanoseconds agingThreshold)
     : agingThreshold_(agingThreshold) {
+    if (agingThreshold_ < std::chrono::nanoseconds::zero()) {
+        throw std::invalid_argument("Aging threshold cannot be negative");
+    }
     if (workerCount == 0) {
         workerCount = std::thread::hardware_concurrency();
         if (workerCount == 0) workerCount = 1;
@@ -23,16 +26,24 @@ void ThreadPool::shutdown(bool immediate) {
         std::lock_guard<std::mutex> lock(queueMutex_);
         accepting_.store(false, std::memory_order_release);
         stopping_.store(true, std::memory_order_release);
-        if (immediate) queue_.clear();
+        if (immediate) {
+            queue_.clearWith([](WorkItem& item) {
+                item.cancelled->store(true, std::memory_order_release);
+                item.cancel();
+            });
+        }
     }
     cv_.notify_all();
     wait();
 }
 
 void ThreadPool::wait() {
+    if (!stopping_.load(std::memory_order_acquire)) shutdown(false);
+
     std::lock_guard<std::mutex> lock(shutdownMutex_);
+    const std::thread::id self = std::this_thread::get_id();
     for (std::thread& worker : workers_) {
-        if (worker.joinable()) worker.join();
+        if (worker.joinable() && worker.get_id() != self) worker.join();
     }
 }
 

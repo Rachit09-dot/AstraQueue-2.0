@@ -63,6 +63,7 @@ private:
     auto submitInternal(Function&& function, TaskPriority priority, Timestamp deadline)
         -> TaskSubmission<std::invoke_result_t<std::decay_t<Function>>> {
         using Result = std::invoke_result_t<std::decay_t<Function>>;
+        if (!isValidPriority(priority)) throw std::invalid_argument("Invalid task priority");
         const TaskId id = nextTaskId_.fetch_add(1, std::memory_order_relaxed);
         const Timestamp submitted = Clock::now();
         {
